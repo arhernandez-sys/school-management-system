@@ -169,7 +169,7 @@ export function ReportCardDocument({ data, variant }: ReportCardDocumentProps) {
                   <TableCell sx={{ fontWeight: 600 }} scope="col">
                     Instructor
                   </TableCell>
-                  <TableCell align="center" sx={{ fontWeight: 600 }} scope="col">
+                  <TableCell align="left" sx={{ fontWeight: 600 }} scope="col">
                     Grade
                   </TableCell>
                 </TableRow>
@@ -181,7 +181,7 @@ export function ReportCardDocument({ data, variant }: ReportCardDocumentProps) {
                     <TableCell>{row.subject.name}</TableCell>
                     <TableCell align="right">{row.credits ?? '—'}</TableCell>
                     <TableCell>{row.teacher ?? '—'}</TableCell>
-                    <TableCell align="center">
+                    <TableCell align="left">
                       {/* Blank when ungraded or withheld — the sample prints nothing
                           rather than a placeholder, and the row is still here so the
                           credits are visibly part of the GPA denominator.
@@ -231,7 +231,7 @@ export function ReportCardDocument({ data, variant }: ReportCardDocumentProps) {
                   <TableCell align="right" sx={{ fontWeight: 700 }}>
                     GPA
                   </TableCell>
-                  <TableCell align="center" sx={{ fontWeight: 700, fontSize: '1.05rem' }}>
+                  <TableCell align="left" sx={{ fontWeight: 700, fontSize: '1.05rem' }}>
                     {gpa != null ? gpa.toFixed(2) : '—'}
                   </TableCell>
                 </TableRow>
