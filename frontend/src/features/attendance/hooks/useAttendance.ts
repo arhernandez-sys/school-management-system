@@ -13,6 +13,7 @@ import {
   getAttendanceOfferings,
   getAttendanceSummary,
   getMyAttendance,
+  getStudentAttendance,
   putAttendanceRegister,
 } from '../api/attendanceApi';
 
@@ -34,6 +35,14 @@ export const attendanceKeys = {
   // re-serving the previous period.
   me: (academicYearId?: string | null, semesterId?: string | null) =>
     [...attendanceKeys.all, 'me', academicYearId ?? null, semesterId ?? null] as const,
+  student: (studentId: string, academicYearId?: string | null, semesterId?: string | null) =>
+    [
+      ...attendanceKeys.all,
+      'student',
+      studentId,
+      academicYearId ?? null,
+      semesterId ?? null,
+    ] as const,
 };
 
 /** Offerings the caller may view/record (drives the picker), year-scoped. */
@@ -109,5 +118,18 @@ export function useSaveAttendance() {
       });
       void qc.invalidateQueries({ queryKey: attendanceKeys.summary(variables.offering_id) });
     },
+  });
+}
+
+/** One student's attendance across all their courses (Dean's student profile tab). */
+export function useStudentAttendance(
+  studentId: string | undefined,
+  academicYearId?: string,
+  semesterId?: string,
+) {
+  return useQuery({
+    queryKey: attendanceKeys.student(studentId ?? '', academicYearId, semesterId),
+    queryFn: ({ signal }) => getStudentAttendance(studentId!, academicYearId, semesterId, signal),
+    enabled: Boolean(studentId),
   });
 }

@@ -38,6 +38,12 @@ export interface PrintLayoutProps {
    * template. `schoolName` / `documentTitle` are still required for the defaults.
    */
   header?: ReactNode;
+  /**
+   * Optional diagonal watermark text (e.g. "Official Transcript"). On screen it is drawn
+   * once across the document; in print it becomes `position: fixed`, which Chromium and
+   * Firefox repeat on every printed page.
+   */
+  watermark?: string;
   children: ReactNode;
   /** Label for the print button. */
   printLabel?: string;
@@ -54,6 +60,7 @@ const PRINT_CSS = `
     border: 0 !important; box-shadow: none !important;
   }
   .sis-print-hide { display: none !important; }
+  #sis-print-root .sis-print-watermark { position: fixed !important; inset: 0 !important; }
   #sis-print-root .MuiPaper-root { box-shadow: none !important; }
 }
 `;
@@ -65,6 +72,7 @@ export function PrintLayout({
   contactLines,
   meta,
   header,
+  watermark,
   children,
   printLabel = 'Print / Save as PDF',
 }: PrintLayoutProps) {
@@ -82,6 +90,7 @@ export function PrintLayout({
       <Box
         id="sis-print-root"
         sx={{
+          position: 'relative',
           maxWidth: 840,
           mx: 'auto',
           p: { xs: 3, sm: 4 },
@@ -133,6 +142,38 @@ export function PrintLayout({
         <Divider sx={{ my: 2 }} />
 
         {children}
+
+        {watermark && (
+          <Box
+            aria-hidden
+            className="sis-print-watermark"
+            sx={{
+              position: 'absolute',
+              inset: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              overflow: 'hidden',
+              pointerEvents: 'none',
+              userSelect: 'none',
+              zIndex: 1,
+            }}
+          >
+            <Box
+              component="span"
+              sx={{
+                transform: 'rotate(-45deg)',
+                whiteSpace: 'nowrap',
+                fontFamily: 'Georgia, "Times New Roman", serif',
+                fontWeight: 700,
+                fontSize: { xs: '3.5rem', sm: '6.5rem' },
+                color: 'rgba(0, 0, 0, 0.09)',
+              }}
+            >
+              {watermark}
+            </Box>
+          </Box>
+        )}
       </Box>
     </>
   );

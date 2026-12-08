@@ -926,3 +926,55 @@ class TestPerSessionAttendance:
         assert count == 1  # updated in place, not duplicated
         assert legacy.session_start == time(8, 0)
         assert legacy.status.value == "present"
+
+
+class TestStudentAttendanceForDean:
+    """GET /attendance/students/{id} — the Attendance tab on the Dean's student profile."""
+
+    def test_dean_reads_one_students_attendance_only(self, client, graph) -> None:
+        target, enr = graph.student()
+        other, other_enr = graph.student()
+        graph.record(target, enr, status="present", on=date(2025, 10, 15))
+        graph.record(target, enr, status="absent", on=date(2025, 10, 16))
+        graph.record(other, other_enr, status="late", on=date(2025, 10, 15))
+        r = client.get(
+            f"{AT}/students/{target.id}?academic_year_id={graph.year.id}", headers=graph.P
+        )
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["summary"]["present"] == 1
+        assert body["summary"]["absent"] == 1
+        assert body["summary"]["late"] == 0  # the other student never leaks
+        assert {h["date"] for h in body["history"]} == {"2025-10-15", "2025-10-16"}
+        assert [o["offering"]["offering"]["id"] for o in body["offerings"]] == [str(graph.cs.id)]
+
+    def test_matches_what_the_student_sees_on_me(self, client, graph) -> None:
+        me, enr = graph.student(with_login=True)
+        graph.record(me, enr, status="late", on=date(2025, 10, 15))
+        dean_view = client.get(
+            f"{AT}/students/{me.id}?academic_year_id={graph.year.id}", headers=graph.P
+        ).json()
+        own_view = client.get(
+            f"{AT}/me?academic_year_id={graph.year.id}", headers=graph.student_headers(me)
+        ).json()
+        assert dean_view == own_view
+
+    @pytest.mark.parametrize("who", ["S", "H"])
+    def test_non_dean_staff_forbidden(self, client, graph, who) -> None:
+        target, _ = graph.student()
+        r = client.get(f"{AT}/students/{target.id}", headers=getattr(graph, who))
+        assert r.status_code == 403, r.text
+
+    def test_student_cannot_read_another_student(self, client, graph) -> None:
+        me, _ = graph.student(with_login=True)
+        other, _ = graph.student()
+        r = client.get(f"{AT}/students/{other.id}", headers=graph.student_headers(me))
+        assert r.status_code == 403, r.text
+
+    def test_unknown_student_404(self, client, graph) -> None:
+        r = client.get(f"{AT}/students/{uuid.uuid4()}", headers=graph.P)
+        assert r.status_code == 404, r.text
+        _assert_envelope(r.json(), code="not_found")
+
+    def test_requires_auth(self, client) -> None:
+        assert client.get(f"{AT}/students/{uuid.uuid4()}").status_code == 401

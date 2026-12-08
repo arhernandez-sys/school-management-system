@@ -97,3 +97,23 @@ export async function getMyAttendance(
   });
   return res.data;
 }
+
+/**
+ * GET /attendance/students/{id} — one student's attendance across all their courses, for
+ * the Dean's student profile. Same payload as `/attendance/me`.
+ */
+export async function getStudentAttendance(
+  studentId: string,
+  academicYearId?: string,
+  semesterId?: string,
+  signal?: AbortSignal,
+): Promise<MyAttendanceResponse> {
+  const params: Record<string, string> = {};
+  if (academicYearId) params.academic_year_id = academicYearId;
+  if (semesterId) params.semester_id = semesterId;
+  const res = await api.get<MyAttendanceResponse>(
+    `/attendance/students/${encodeURIComponent(studentId)}`,
+    { params: Object.keys(params).length ? params : undefined, signal },
+  );
+  return res.data;
+}

@@ -405,3 +405,26 @@ class TestTheTranscript:
         row = next(r for r in rows if r["subject"]["id"] == str(graph.shared.id))
         assert row["notation"] is None
         assert row["numeric"] is not None
+
+    def test_quality_points_are_credits_times_grade_point(self, client, graph) -> None:
+        """The template prints Quality Points per row; they must be the GPA's own figure."""
+        graph.grade(graph.shared, "88")
+        rows = self._transcript_rows(client, graph)
+        row = next(r for r in rows if r["subject"]["id"] == str(graph.shared.id))
+        # The BAJC bands this graph uses price every letter, so 88 has a real grade point.
+        assert row["grade_point"] is not None and row["grade_point"] > 0
+        assert row["quality_points"] == pytest.approx(row["credits"] * row["grade_point"])
+
+    def test_a_FAILED_row_earns_zero_quality_points(self, client, graph) -> None:
+        graph.grade(graph.shared, "88")
+        _set_status(client, graph, graph.shared, "failed")
+        rows = self._transcript_rows(client, graph)
+        row = next(r for r in rows if r["subject"]["id"] == str(graph.shared.id))
+        assert row["quality_points"] == 0.0
+
+    def test_a_notated_row_has_no_quality_points(self, client, graph) -> None:
+        graph.grade(graph.only_a, "88")
+        _set_status(client, graph, graph.shared, "withdrawn")
+        rows = self._transcript_rows(client, graph)
+        row = next(r for r in rows if r["subject"]["id"] == str(graph.shared.id))
+        assert row["quality_points"] is None

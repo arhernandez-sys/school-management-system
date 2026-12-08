@@ -42,6 +42,9 @@ export interface SemesterRef {
   sequence: number;
   academic_year_id: string;
   academic_year_name: string;
+  /** The term's own dates (ISO). Optional: only the transcript prints them. */
+  start_date?: string | null;
+  end_date?: string | null;
 }
 
 export interface SubjectRef {
@@ -140,6 +143,10 @@ export interface TranscriptSubjectRow {
    * the GPA. It is printed anyway, which is the point of recording the status.
    */
   notation: string | null;
+  /** The letter's value on the 4.00 scale; null when unpriced or notated. */
+  grade_point?: number | null;
+  /** credits × grade_point, as the GPA counts it; null for a notated (AU / W) row. */
+  quality_points?: number | null;
 }
 
 export interface TranscriptSemester {
@@ -169,6 +176,8 @@ export interface TranscriptYear {
 export interface TranscriptStudentRef extends StudentRef {
   gender: string | null;
   address: string | null;
+  /** `student_profiles.ssno` — printed as "SSN" per the client's template. */
+  ssno?: string | null;
   /** `student_profiles.enrollment_date`. */
   date_of_entry: string | null;
   /** `student_profiles.completion_date` — set on a move to Completed. */

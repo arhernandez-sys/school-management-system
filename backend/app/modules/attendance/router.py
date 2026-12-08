@@ -9,6 +9,7 @@ Endpoints:
   GET /attendance/summary    T/P/S     -> AttendanceSummaryResponse
   GET /attendance/alerts     T/P/S     -> AttendanceAlertsResponse   (D44)
   GET /attendance/me         Student   -> MyAttendanceResponse
+  GET /attendance/students/{id}  Dean  -> MyAttendanceResponse
 
 Paths follow the finished frontend (`?offering_id=`), NOT api-spec §8's original
 `/attendance/class/{class_id}` shape — see the api-spec reconciliation note.
@@ -55,6 +56,8 @@ _teacher = require_role(Role.TEACHER, Role.HOD)
 # D39 (Meeting #2 item 6) — a graduated student past the school's post-graduation window
 # loses access to their attendance record along with their grades.
 _student = require_role_within_access_window(Role.STUDENT)
+#: Per-student attendance across every course — the Dean's student profile tab.
+_dean = require_role(Role.PRINCIPAL)
 
 
 @router.get(
@@ -139,6 +142,30 @@ def get_my_attendance(
     whole year exactly as before."""
     return service.get_my_attendance(
         db, actor=actor, academic_year_id=academic_year_id, semester_id=semester_id
+    )
+
+
+@router.get(
+    "/students/{student_id}",
+    response_model=MyAttendanceResponse,
+    summary="One student's attendance across all their courses (Dean)",
+    responses={401: _ERR, 403: _ERR, 404: _ERR, 422: _ERR},
+)
+def get_student_attendance(
+    student_id: uuid.UUID,
+    academic_year_id: Annotated[uuid.UUID | None, Query()] = None,
+    semester_id: Annotated[uuid.UUID | None, Query()] = None,
+    db: Session = Depends(get_db),
+    actor: User = Depends(_dean),
+) -> MyAttendanceResponse:
+    """The Attendance tab on the Dean's student profile. Same payload as `/me`, computed
+    by the same code, for a student chosen by id instead of the caller's own record."""
+    return service.get_student_attendance(
+        db,
+        actor=actor,
+        student_id=student_id,
+        academic_year_id=academic_year_id,
+        semester_id=semester_id,
     )
 
 

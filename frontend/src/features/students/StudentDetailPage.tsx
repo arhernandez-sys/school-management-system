@@ -24,6 +24,7 @@ import SchoolOutlinedIcon from '@mui/icons-material/SchoolOutlined';
 import GradingOutlinedIcon from '@mui/icons-material/GradingOutlined';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import PrintIcon from '@mui/icons-material/Print';
+import EventAvailableOutlinedIcon from '@mui/icons-material/EventAvailableOutlined';
 import {
   ConfirmDialog,
   DataTable,
@@ -59,6 +60,8 @@ import { StudentProfileSummary } from './components/StudentProfileSummary';
 import { StudentEnrollmentPanel } from './components/StudentEnrollmentPanel';
 import { AcademicHistoryPanel } from './components/AcademicHistoryPanel';
 import { AssessmentReportPrintDialog } from '@features/grades/components/AssessmentReportPrintDialog';
+import { StudentAttendanceView } from '@features/attendance/components/StudentAttendanceView';
+import { useStudentAttendance } from '@features/attendance/hooks/useAttendance';
 import {
   STUDENT_STATUS_LABEL as STATUS_LABEL,
   STUDENT_STATUS_OPTIONS as STATUS_OPTIONS,
@@ -175,6 +178,18 @@ export function StudentDetailPage() {
             } as DetailTab,
           ]
         : []),
+      ...(user?.role === 'principal'
+        ? [
+            {
+              // Dean only — `GET /attendance/students/{id}` is `require_role(PRINCIPAL)`.
+              // Scoped to the year picked in this page's toolbar, like the other tabs.
+              value: 'attendance',
+              label: 'Attendance',
+              icon: <EventAvailableOutlinedIcon fontSize="small" />,
+              render: () => <AttendanceTab studentId={studentId} yearId={yearId} />,
+            } as DetailTab,
+          ]
+        : []),
     ];
   }, [detail, studentId, yearId, yearName, user?.role]);
 
@@ -259,6 +274,26 @@ function GradesWithheldControl({ studentId, withheld }: { studentId: string; wit
         </Alert>
       )}
     </Box>
+  );
+}
+
+/** The Dean's view of one student's attendance, across every course in the chosen year. */
+function AttendanceTab({ studentId, yearId }: { studentId: string; yearId?: string }) {
+  const query = useStudentAttendance(studentId, yearId);
+  if (query.isLoading) {
+    return <LoadingState variant="table" rows={4} label="Loading attendance" />;
+  }
+  if (query.isError || !query.data) {
+    return <ErrorState onRetry={() => void query.refetch()} />;
+  }
+  return (
+    <StudentAttendanceView
+      data={query.data}
+      emptyDescription={{
+        all: "This student's attendance will appear here once lecturers record it.",
+        course: 'Attendance for this course will appear here once the lecturer records it.',
+      }}
+    />
   );
 }
 
@@ -351,7 +386,11 @@ function SubjectCard({ group, onOpen }: { group: StudentAssessmentGroup; onOpen:
   const count = group.assessments.length;
   return (
     <Card sx={{ height: '100%' }}>
-      <CardActionArea onClick={onOpen} aria-label={`Open ${name} assessments`} sx={{ height: '100%' }}>
+      <CardActionArea
+        onClick={onOpen}
+        aria-label={`Open ${name} assessments`}
+        sx={{ height: '100%' }}
+      >
         <CardContent>
           <Stack spacing={0.75}>
             <Typography variant="subtitle1" sx={{ fontWeight: 600 }} noWrap>
@@ -499,12 +538,7 @@ function StudentActions({ student }: { student: StudentDetail }) {
     // and `JSON.stringify` drops undefined keys, so this is belt-and-braces — but the
     // server's `extra="forbid"` turns a leak into a 422 on an otherwise valid save, and a
     // programme CHANGE has to move `student_program_history` with it (§D12).
-    const {
-      student_number: _sn,
-      offering_ids: _oids,
-      program_id: _pid,
-      ...patch
-    } = values;
+    const { student_number: _sn, offering_ids: _oids, program_id: _pid, ...patch } = values;
     void _sn;
     void _oids;
     void _pid;
@@ -516,7 +550,9 @@ function StudentActions({ student }: { student: StudentDetail }) {
           try {
             await docsMut.mutateAsync(documents);
           } catch (err) {
-            setEditError(`The profile was saved, but the document checklist was not: ${apiErrorMessage(err)}`);
+            setEditError(
+              `The profile was saved, but the document checklist was not: ${apiErrorMessage(err)}`,
+            );
             return;
           }
         }
@@ -609,11 +645,13 @@ function StudentActions({ student }: { student: StudentDetail }) {
                   refetches with the NEW status while the dialog is still fading out — so
                   filtering on `student.status` alone removed the chosen option mid-fade
                   and MUI warned "out-of-range value". */}
-              {STATUS_OPTIONS.filter((st) => st !== student.status || st === nextStatus).map((st) => (
-                <MenuItem key={st} value={st}>
-                  {STATUS_LABEL[st]}
-                </MenuItem>
-              ))}
+              {STATUS_OPTIONS.filter((st) => st !== student.status || st === nextStatus).map(
+                (st) => (
+                  <MenuItem key={st} value={st}>
+                    {STATUS_LABEL[st]}
+                  </MenuItem>
+                ),
+              )}
             </TextField>
           </Box>
         }

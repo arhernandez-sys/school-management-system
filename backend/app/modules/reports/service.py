@@ -144,6 +144,8 @@ def _semester_ref(db: Session, semester: Semester) -> ReportSemesterRef:
         sequence=semester.sequence,
         academic_year_id=semester.academic_year_id,
         academic_year_name=year_name or "",
+        start_date=semester.start_date,
+        end_date=semester.end_date,
     )
 
 
@@ -1018,6 +1020,15 @@ def get_transcript(db: Session, *, actor: User, student_id: uuid.UUID) -> Transc
                     # A transcript lists only lines that resolved to a grade.
                     if r.numeric is None:
                         continue
+                    # Quality points exactly as the GPA counts them: a FAILED course and
+                    # a letter the scale cannot price both earn 0 with credits kept.
+                    gp = calc.grade_point_for(r.letter, bands)
+                    credits = _dec(r.credits) or Decimal(0)
+                    qp = (
+                        Decimal(0)
+                        if r.cs_id in scored_zero or gp is None
+                        else credits * gp
+                    )
                     rows.append(
                         TranscriptSubjectRow(
                             subject=ReportSubjectRef(
@@ -1027,6 +1038,8 @@ def get_transcript(db: Session, *, actor: User, student_id: uuid.UUID) -> Transc
                             credits=r.credits,
                             numeric=_f(r.numeric),
                             letter=r.letter or "",
+                            grade_point=_f(gp),
+                            quality_points=_f(qp),
                         )
                     )
                     numerics.append(r.numeric)
@@ -1101,6 +1114,7 @@ def get_transcript(db: Session, *, actor: User, student_id: uuid.UUID) -> Transc
             **_student_ref(db, student).model_dump(),
             gender=student.gender,
             address=_transcript_address(student),
+            ssno=student.ssno,
             date_of_entry=student.enrollment_date,
             date_of_completion=student.completion_date,
             date_of_graduation=student.graduation_date,

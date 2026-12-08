@@ -43,6 +43,7 @@ import { errorResponse } from './_helpers';
  *  - GET  /attendance/summary?offering_id= → per-offering rate over the seeded window
  *  - GET  /attendance/alerts         → classes + students below the floor (D44)
  *  - GET  /attendance/me             → the signed-in student's own summary + history
+ *  - GET  /attendance/students/:id   → the same payload for one student (Dean only)
  *
  * **D31** — `section_id` became `offering_id` everywhere, and the picker's ref lost its four
  * homeroom fields (`name`, `grade_level`, the division letter, `homeroom_label`) in favour of
@@ -96,6 +97,63 @@ function offeringsForRole(role: string, yearId?: string | null): DemoOffering[] 
 function canAccessOffering(role: string, offeringId: string): boolean {
   if (role !== 'teacher') return Boolean(getOffering(offeringId));
   return offeringsOwnedByTeacher(actingTeacherId()).some((o) => o.id === offeringId);
+}
+
+/**
+ * `/attendance/me` and `/attendance/students/:id` share one payload, as on the backend.
+ */
+function studentAttendancePayload(studentId: string, url: URL) {
+  // Global student year·semester switcher: restrict to the selected year's semesters,
+  // then to the one selected semester if given.
+  const yearId = url.searchParams.get('academic_year_id') ?? getActiveYear()?.id ?? null;
+  const semesterId = url.searchParams.get('semester_id');
+  const yearSemIds = new Set(
+    D.semesters.filter((s) => !yearId || s.academic_year_id === yearId).map((s) => s.id),
+  );
+  const rows = D.attendance_records
+    .filter(
+      (r) =>
+        r.student_id === studentId &&
+        yearSemIds.has(r.semester_id) &&
+        // ADDITIONAL to the year fan-out, not instead of it — mirroring the backend.
+        // A semester paired with a foreign year intersects to nothing, and empty is
+        // the right answer rather than showing one period under another's heading.
+        (!semesterId || r.semester_id === semesterId),
+    )
+    .sort((a, b) => b.attendance_date.localeCompare(a.attendance_date));
+
+  // Per-offering breakdown, mirroring the backend: active enrolments in the period
+  // (so an unmarked course shows at zero) ∪ any offering holding this student's marks.
+  const offeringIds = new Set(rows.map((r) => r.offering_id));
+  for (const e of D.enrollments) {
+    if (
+      e.student_id === studentId &&
+      !e.unenrolled_at &&
+      yearSemIds.has(e.semester_id) &&
+      (!semesterId || e.semester_id === semesterId)
+    ) {
+      offeringIds.add(e.offering_id);
+    }
+  }
+  const offerings = [...offeringIds]
+    .map((id) => getOffering(id))
+    .filter((o): o is DemoOffering => Boolean(o))
+    .sort((a, b) => offeringLabel(a).localeCompare(offeringLabel(b)))
+    .map((o) => ({
+      offering: offeringRef(o),
+      summary: summarize(rows.filter((r) => r.offering_id === o.id)),
+    }));
+
+  return {
+    summary: summarize(rows),
+    history: rows.map((r) => ({
+      date: r.attendance_date,
+      status: r.status,
+      offering_id: r.offering_id,
+      start_time: r.session_start ?? null,
+    })),
+    offerings,
+  };
 }
 
 // ── Wire shapes ────────────────────────────────────────────────────────────────
@@ -172,7 +230,12 @@ function sessionsOn(offeringId: string, date: string) {
  * One session's records. Legacy records (no `session_start`) belong to the day's first
  * session — the backend's rule — and a session-specific record wins over them.
  */
-function sessionRecords(offeringId: string, date: string, start: string | null, first: string | null) {
+function sessionRecords(
+  offeringId: string,
+  date: string,
+  start: string | null,
+  first: string | null,
+) {
   const byStudent = new Map<string, DemoAttendanceRecord>();
   const day = attendanceFor(offeringId, date);
   for (const r of day.filter((r) => !r.session_start)) {
@@ -250,7 +313,9 @@ export const attendanceHandlers: RequestHandler[] = [
       .sort()
       .at(-1);
     const lastRec = recorded.find((r) => r.recorded_at === lastStamp);
-    const lastUser = lastRec ? D.users.find((u) => u.id === lastRec.recorded_by_user_id) : undefined;
+    const lastUser = lastRec
+      ? D.users.find((u) => u.id === lastRec.recorded_by_user_id)
+      : undefined;
 
     return HttpResponse.json({
       offering: offeringRef(offering),
@@ -283,7 +348,11 @@ export const attendanceHandlers: RequestHandler[] = [
     const date = body.date;
 
     if (!offeringId || !date || !body.start_time) {
-      return errorResponse(422, 'validation_error', 'offering_id, date and start_time are required.');
+      return errorResponse(
+        422,
+        'validation_error',
+        'offering_id, date and start_time are required.',
+      );
     }
     const startTime = normTime(body.start_time);
     const offering = getOffering(offeringId);
@@ -292,7 +361,11 @@ export const attendanceHandlers: RequestHandler[] = [
     }
     // FR-ATT-05: no future dates (server clock == DEMO_TODAY in the demo).
     if (date > DEMO_TODAY) {
-      return errorResponse(422, 'future_date_not_allowed', "You can't record attendance for a future date.");
+      return errorResponse(
+        422,
+        'future_date_not_allowed',
+        "You can't record attendance for a future date.",
+      );
     }
     if (offering.is_archived) {
       return errorResponse(409, 'offering_archived', 'This course offering is archived.');
@@ -456,58 +529,16 @@ export const attendanceHandlers: RequestHandler[] = [
     if (role !== 'student') {
       return errorResponse(403, 'forbidden', 'Only a student can view their own attendance.');
     }
-    const studentId = actingStudentId();
-    // Global student year·semester switcher: restrict to the selected year's semesters,
-    // then to the one selected semester if given.
-    const url = new URL(request.url);
-    const yearId = url.searchParams.get('academic_year_id') ?? getActiveYear()?.id ?? null;
-    const semesterId = url.searchParams.get('semester_id');
-    const yearSemIds = new Set(
-      D.semesters.filter((s) => !yearId || s.academic_year_id === yearId).map((s) => s.id),
-    );
-    const rows = D.attendance_records
-      .filter(
-        (r) =>
-          r.student_id === studentId &&
-          yearSemIds.has(r.semester_id) &&
-          // ADDITIONAL to the year fan-out, not instead of it — mirroring the backend.
-          // A semester paired with a foreign year intersects to nothing, and empty is
-          // the right answer rather than showing one period under another's heading.
-          (!semesterId || r.semester_id === semesterId),
-      )
-      .sort((a, b) => b.attendance_date.localeCompare(a.attendance_date));
+    return HttpResponse.json(studentAttendancePayload(actingStudentId(), new URL(request.url)));
+  }),
 
-    // Per-offering breakdown, mirroring the backend: active enrolments in the period
-    // (so an unmarked course shows at zero) ∪ any offering holding this student's marks.
-    const offeringIds = new Set(rows.map((r) => r.offering_id));
-    for (const e of D.enrollments) {
-      if (
-        e.student_id === studentId &&
-        !e.unenrolled_at &&
-        yearSemIds.has(e.semester_id) &&
-        (!semesterId || e.semester_id === semesterId)
-      ) {
-        offeringIds.add(e.offering_id);
-      }
+  // GET /attendance/students/:studentId — one student's attendance, Dean only.
+  http.get(`${API_BASE_URL}/attendance/students/:studentId`, ({ cookies, params, request }) => {
+    if (sessionRole(cookies) !== 'principal') {
+      return errorResponse(403, 'forbidden', "Only the Dean can view a student's attendance here.");
     }
-    const offerings = [...offeringIds]
-      .map((id) => getOffering(id))
-      .filter((o): o is DemoOffering => Boolean(o))
-      .sort((a, b) => offeringLabel(a).localeCompare(offeringLabel(b)))
-      .map((o) => ({
-        offering: offeringRef(o),
-        summary: summarize(rows.filter((r) => r.offering_id === o.id)),
-      }));
-
-    return HttpResponse.json({
-      summary: summarize(rows),
-      history: rows.map((r) => ({
-        date: r.attendance_date,
-        status: r.status,
-        offering_id: r.offering_id,
-        start_time: r.session_start ?? null,
-      })),
-      offerings,
-    });
+    const studentId = String(params.studentId);
+    if (!getStudent(studentId)) return errorResponse(404, 'not_found', 'Student not found.');
+    return HttpResponse.json(studentAttendancePayload(studentId, new URL(request.url)));
   }),
 ];

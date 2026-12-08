@@ -62,6 +62,10 @@ class ReportSemesterRef(BaseModel):
     sequence: int
     academic_year_id: UUID
     academic_year_name: str = ""
+    #: The term's own dates — the transcript heads each semester with
+    #: "August 2025 - December 2025" (client template, Dec 2026).
+    start_date: date | None = None
+    end_date: date | None = None
 
 
 class ReportSubjectRef(BaseModel):
@@ -177,6 +181,14 @@ class TranscriptSubjectRow(BaseModel):
     #: the whole point of the client's `coursestatus`: a permanent record that silently
     #: omits the course a student withdrew from is not a transcript.
     notation: str | None = None
+    #: The letter's value on the 4.00 scale, from the year's grading scale. `None` when
+    #: the scale cannot price the letter, or for a notated (AU / W) row.
+    grade_point: float | None = None
+    #: `credits x grade_point` — the figure the GPA is built from, printed per row so the
+    #: term GPA is checkable from the page. A graded row the scale cannot price, or a
+    #: FAILED course, earns 0 exactly as it does in the GPA; a notated row is `None`
+    #: because it is outside the GPA altogether.
+    quality_points: float | None = None
 
 
 class TranscriptSemester(BaseModel):
@@ -216,6 +228,9 @@ class TranscriptStudentRef(ReportStudentRef):
 
     gender: str | None = None
     address: str | None = None
+    #: `student_profiles.ssno` — the client's template asks for the SSN on the transcript.
+    #: Restricted to the same principal/secretary gate as the rest of the document.
+    ssno: str | None = None
     #: `student_profiles.enrollment_date` — the day they were enrolled (D46).
     date_of_entry: date | None = None
     #: `student_profiles.completion_date` — stamped on a move to Completed.

@@ -34,7 +34,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.common.enums import AcademicYearStatus, AttendanceStatus, Role
-from app.core.errors import Conflict, NotFound, ValidationError
+from app.core.errors import Conflict, Forbidden, NotFound, ValidationError
 from app.core.rbac import _teacher_profile_id, assert_teacher_owns_offering
 from app.core.timeutil import school_today, utcnow
 from app.modules.attendance.models import AttendanceRecord
@@ -721,7 +721,47 @@ def get_my_attendance(
         # A login not linked to a student record has no attendance: an empty page, not
         # an error (the same answer as a linked student with nothing marked yet).
         return MyAttendanceResponse(summary=_summarize([]), history=[])
+    return _student_attendance(
+        db, student=student, academic_year_id=academic_year_id, semester_id=semester_id
+    )
 
+
+def get_student_attendance(
+    db: Session,
+    *,
+    actor: User,
+    student_id: uuid.UUID,
+    academic_year_id: uuid.UUID | None,
+    semester_id: uuid.UUID | None = None,
+) -> MyAttendanceResponse:
+    """GET /attendance/students/{student_id} — one student's attendance across every
+    course, for the Dean's student profile. Same shape and same arithmetic as `/me`:
+    both go through `_student_attendance`, so the Dean sees exactly what the student does.
+
+    The role gate is the router's (`PRINCIPAL` only); this re-checks it so the service
+    cannot be reused from a looser route by accident.
+    """
+    if actor.role is not Role.PRINCIPAL:
+        raise Forbidden("Only the Dean can view a student's attendance here.", code="forbidden")
+    student = db.scalar(
+        select(StudentProfile).where(
+            StudentProfile.id == student_id, StudentProfile.deleted_at.is_(None)
+        )
+    )
+    if student is None:
+        raise NotFound("Student not found.", code="not_found")
+    return _student_attendance(
+        db, student=student, academic_year_id=academic_year_id, semester_id=semester_id
+    )
+
+
+def _student_attendance(
+    db: Session,
+    *,
+    student: StudentProfile,
+    academic_year_id: uuid.UUID | None,
+    semester_id: uuid.UUID | None,
+) -> MyAttendanceResponse:
     year_id = academic_year_id
     if year_id is None:
         active = _active_year(db)
