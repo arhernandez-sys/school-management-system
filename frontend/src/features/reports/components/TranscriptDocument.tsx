@@ -200,7 +200,7 @@ function SemesterBlock({ semester }: { semester: TranscriptSemester }) {
               <TableCell scope="col" align="center" sx={{ ...headSx, width: '11%' }}>
                 Credits
               </TableCell>
-              <TableCell scope="col" align="center" sx={{ ...headSx, width: '11%' }}>
+              <TableCell scope="col" align="left" sx={{ ...headSx, width: '11%' }}>
                 Letter Grade
               </TableCell>
               <TableCell scope="col" align="center" sx={{ ...headSx, width: '11%' }}>
@@ -219,7 +219,7 @@ function SemesterBlock({ semester }: { semester: TranscriptSemester }) {
                 {/* D35 — an audited / withdrawn course prints its registry notation
                     (AU / W) where the letter would be: a permanent record must not
                     silently omit the course. It is outside the GPA, so no QP. */}
-                <TableCell align="center" sx={cellSx}>
+                <TableCell align="left" sx={cellSx}>
                   {row.notation ?? row.letter}
                 </TableCell>
                 <TableCell sx={cellSx}>
