@@ -10,10 +10,11 @@ from datetime import date
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 
 from app.common.enums import AcademicYearStatus, Role, TeacherStatus
 from app.common.schemas import AuditStamp, OfferingRef, CourseRef
+from app.core.timeutil import school_today
 
 #: `teacher_profiles.gender` is a real MariaDB `enum('male','female','other')` — unlike
 #: `student_profiles.gender`, which D37 deliberately left free text because it held
@@ -46,6 +47,19 @@ class TeacherListItem(BaseModel):
     email: str | None = None
     status: TeacherStatus
     subject_specializations: list[str] = Field(default_factory=list)
+    #: Read from the ORM row only to derive `age`; `exclude=True` keeps the full date of
+    #: birth off the directory wire — the same rule as `StudentListItem`.
+    date_of_birth: date | None = Field(default=None, exclude=True)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def age(self) -> int | None:
+        """Whole years as of the school's local today (America/Belize)."""
+        if self.date_of_birth is None:
+            return None
+        today = school_today()
+        dob = self.date_of_birth
+        return today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
 
 
 class ClassTaught(BaseModel):

@@ -89,6 +89,12 @@ export function TeachersListPage() {
       render: (t) => <Typography variant="body2">{t.staff_number}</Typography>,
     },
     {
+      field: 'age',
+      headerName: 'Age',
+      align: 'right',
+      render: (t) => <Typography variant="body2">{t.age ?? '—'}</Typography>,
+    },
+    {
       field: 'subject_specializations',
       headerName: 'Specializations',
       render: (t) =>

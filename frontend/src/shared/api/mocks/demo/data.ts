@@ -136,7 +136,7 @@ const school_profile: DemoSchoolProfile = {
   address: 'Corozal Town, Corozal District, Belize',
   phone: '+501-422-2015',
   email: 'office@bajc.edu.bz',
-  logo_url: '/logo.jpeg',
+  logo_url: '/logo.png',
   // D39 (Meeting #2 item 6) — the client's recommended three months.
   post_graduation_access_days: 90,
   // Brand colors sampled from the BAJC seal (navy triangle + crimson ring).

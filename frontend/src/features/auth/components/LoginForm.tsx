@@ -109,7 +109,7 @@ export function LoginForm() {
           <Stack spacing={1} alignItems="center" sx={{ mb: 3 }}>
             <Box
               component="img"
-              src="/logo.jpeg"
+              src="/logo.png"
               alt={strings.app.schoolName}
               sx={{ width: 88, height: 88, objectFit: 'contain' }}
             />

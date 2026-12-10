@@ -1102,7 +1102,7 @@ CREATE TABLE IF NOT EXISTS `school_profile` (
 
 -- Dumping data for table sims.school_profile: ~1 rows (approximately)
 INSERT INTO `school_profile` (`id`, `name`, `logo_storage_key`, `address`, `contact_email`, `contact_phone`, `color_primary`, `color_secondary`, `created_at`, `updated_at`, `created_by`, `updated_by`, `post_graduation_access_days`, `attendance_alert_threshold`) VALUES
-	(1, 'Belize Adventist Junior College', '/logo.jpeg', 'Corozal Town, Corozal District, Belize', 'office@bajc.edu.bz', '+501-422-2015', '#1E3A6E', '#C21F30', '2026-08-20 08:24:23', '2026-08-20 08:24:23', NULL, NULL, 90, 80.00);
+	(1, 'Belize Adventist Junior College', '/logo.png', 'Corozal Town, Corozal District, Belize', 'office@bajc.edu.bz', '+501-422-2015', '#1E3A6E', '#C21F30', '2026-08-20 08:24:23', '2026-08-20 08:24:23', NULL, NULL, 90, 80.00);
 
 -- Dumping structure for table sims.semesters
 CREATE TABLE IF NOT EXISTS `semesters` (

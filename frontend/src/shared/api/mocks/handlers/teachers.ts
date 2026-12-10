@@ -63,6 +63,8 @@ function toListItem(t: DemoTeacher) {
     subject_specializations: t.subject_specializations,
     /** Convenience count for the directory table (#assignments). */
     assignment_count: offeringsOwnedByTeacher(t.id).length,
+    // Demo lecturers carry no date of birth, so the directory shows "—" in demo mode.
+    age: null,
   };
 }
 

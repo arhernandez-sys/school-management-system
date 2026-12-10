@@ -39,6 +39,22 @@ function formatDate(iso: string | null | undefined): string {
   return d === null ? '—' : formatSchoolDate(d);
 }
 
+/**
+ * Whole years from a `YYYY-MM-DD` date of birth to the viewer's local today.
+ *
+ * Compares the date STRINGS rather than parsing with `new Date(dob)`: a date-only string
+ * parses as UTC midnight, which in Belize (UTC-6) is the previous evening — that would
+ * age a lecturer a day late on their birthday.
+ */
+function ageFrom(dob: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}/.test(dob)) return null;
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const years = Number(today.slice(0, 4)) - Number(dob.slice(0, 4));
+  const age = today.slice(5) < dob.slice(5, 10) ? years - 1 : years;
+  return age >= 0 && age < 130 ? age : null;
+}
+
 /** A single label/value row in the definition-list sections. */
 function InfoRow({ label, value }: { label: string; value: ReactNode }) {
   return (
@@ -90,6 +106,9 @@ export function TeacherProfileSummary({ teacher }: TeacherProfileSummaryProps) {
     ...(teacher.gender ? [{ label: 'Gender', value: capitalize(teacher.gender) }] : []),
     ...(teacher.date_of_birth
       ? [{ label: 'Date of birth', value: formatSchoolDate(teacher.date_of_birth) }]
+      : []),
+    ...(teacher.date_of_birth && ageFrom(teacher.date_of_birth) !== null
+      ? [{ label: 'Age', value: ageFrom(teacher.date_of_birth) }]
       : []),
     {
       label: 'Retired',

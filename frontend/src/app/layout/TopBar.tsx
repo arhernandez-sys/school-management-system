@@ -53,7 +53,7 @@ export function TopBar({
 
         <Box
           component="img"
-          src="/logo.jpeg"
+          src="/logo.png"
           alt={strings.app.schoolName}
           sx={{
             width: 36,

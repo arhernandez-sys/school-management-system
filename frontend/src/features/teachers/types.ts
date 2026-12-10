@@ -20,6 +20,8 @@ export interface TeacherListItem {
   subject_specializations: string[];
   /** Number of offerings this lecturer is assigned to (directory convenience). */
   assignment_count: number;
+  /** Whole years, derived server-side from date of birth. `null` when no DOB is on file. */
+  age: number | null;
 }
 
 /**

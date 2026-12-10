@@ -277,7 +277,7 @@ SEM_ACTIVE, SEM_2025_2 = "sem-2025-1", "sem-2025-2"
 
 # ── school_profile + assessment_policies (singletons) ──────────────────────────────
 add("school_profile", id=1, name="Belize Adventist Junior College",
-    logo_storage_key="/logo.jpeg", address="Corozal Town, Corozal District, Belize",
+    logo_storage_key="/logo.png", address="Corozal Town, Corozal District, Belize",
     contact_email="office@bajc.edu.bz", contact_phone="+501-422-2015",
     color_primary="#1E3A6E", color_secondary="#C21F30")
 add("assessment_policies", id=1, absent_as_zero=True, allow_makeup=True,

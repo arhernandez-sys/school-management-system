@@ -129,6 +129,33 @@ class TestListTeachers:
             item = body["items"][0]
             assert {"id", "staff_number", "full_name", "status", "subject_specializations"} <= set(item.keys())
 
+    def test_list_row_carries_age_not_the_date_of_birth(
+        self, client, make_user, auth_headers, db_session
+    ) -> None:
+        """The directory shows AGE; the full date of birth stays off the list wire."""
+        from datetime import date
+
+        from app.core.timeutil import school_today
+
+        name = f"Aged {uuid.uuid4().hex[:6]}"
+        t = _make_teacher_profile(db_session, full_name=name)
+        t.date_of_birth = date(1970, 6, 15)
+        undated = _make_teacher_profile(db_session, full_name=f"{name} Undated")
+        db_session.flush()
+
+        principal = make_user(role=Role.PRINCIPAL)
+        resp = client.get(
+            f"{TEACHERS}?page_size=100&search={name}",
+            headers=auth_headers(user_id=principal.id, role=Role.PRINCIPAL),
+        )
+        assert resp.status_code == 200, resp.text
+        rows = {i["id"]: i for i in resp.json()["items"]}
+        today = school_today()
+        expected = today.year - 1970 - ((today.month, today.day) < (6, 15))
+        assert rows[str(t.id)]["age"] == expected
+        assert "date_of_birth" not in rows[str(t.id)]
+        assert rows[str(undated.id)]["age"] is None
+
     def test_list_teacher_readonly_allowed(self, client, make_user, auth_headers) -> None:
         """FR-TCH-07: teachers may READ the directory."""
         teacher = make_user(role=Role.TEACHER)
